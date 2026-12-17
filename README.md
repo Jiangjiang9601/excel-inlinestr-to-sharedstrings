@@ -72,6 +72,7 @@ inlineStr → 共享字符串 的转换。详见 [docs/CODE_NOTES.zh-CN.md](docs
 | `src/ExcelFastFix_EN.cs` | 英文界面源码（仅界面文字和字体不同） |
 | `cli/excel_fast_fix.py` | 跨平台 Python 3 CLI（零第三方依赖，支持 macOS / Windows / Linux） |
 | `mac/ExcelFastFix.command` | macOS 双击启动脚本（调用系统文件选择弹窗） |
+| `tests/test_excel_fast_fix.py` | 回归测试脚本（覆盖 `mc:Ignorable`、合并单元格填值、删行等） |
 | `dist/ExcelFastFix.exe` | 中文界面成品 |
 | `dist/ExcelFastFix_EN.exe` | 英文界面成品 |
 | `build.ps1` / `build.bat` | 编译脚本（.NET Framework 4.x `csc`） |
@@ -107,10 +108,11 @@ csc /target:winexe /out:ExcelFastFix.exe ^
 ## 已知限制
 
 - 超过 120 MB 的文件跳过（整份 XML 读进内存）
-- 老版 `.xls`（二进制）不处理
+- 老版 `.xls` / `.xlsb`（二进制）不处理，会明确提示失败
 - 加密 / 受密码保护的 xlsx 会失败
 - 富文本多段（`<r>`）会被合并成纯文本，局部格式丢失（不影响翻译）
-- 目前只在飞书 / Lark 导出的文件上验证过；其它工具导出的未测试
+- 删行上移（`--trim-top-empty` / `--skip-top-rows`）按 Excel 实际行号上移，仅同步更新行号、单元格坐标、`dimension`、`mergeCells`、`autoFilter`；不含公式引用、定义名称、条件格式、数据验证、超链接、表格对象（Table）的自动重算，建议仅用于纯待翻译源表
+- 取消合并填值（`--unmerge`）若合并格左上角含公式，只复制缓存值 `<v>` 不复制公式 `<f>`，避免相对引用错位
 
 ## 许可
 

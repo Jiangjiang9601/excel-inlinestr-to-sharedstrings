@@ -88,7 +88,11 @@ echo "ExcelFastFix 开始处理"
 echo "输出目录：$OUT_DIR"
 echo "========================================"
 
-python3 "$CLI_PY" "${INPUT_ARGS[@]}" --out "$OUT_DIR" "${EXTRA_ARGS[@]}"
+if [ "${#EXTRA_ARGS[@]}" -gt 0 ]; then
+  python3 "$CLI_PY" "${INPUT_ARGS[@]}" --out "$OUT_DIR" "${EXTRA_ARGS[@]}"
+else
+  python3 "$CLI_PY" "${INPUT_ARGS[@]}" --out "$OUT_DIR"
+fi
 EXIT_CODE=$?
 
 echo "========================================"

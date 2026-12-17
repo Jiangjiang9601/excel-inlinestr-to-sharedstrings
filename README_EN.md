@@ -74,6 +74,7 @@ See [docs/CODE_NOTES.zh-CN.md](docs/CODE_NOTES.zh-CN.md) (Chinese).
 | `src/ExcelFastFix_EN.cs` | English UI source (UI text/font differ only) |
 | `cli/excel_fast_fix.py` | Cross-platform Python 3 CLI (stdlib only; macOS / Windows / Linux) |
 | `mac/ExcelFastFix.command` | macOS double-click launcher (native Finder dialogs) |
+| `tests/test_excel_fast_fix.py` | Regression test suite (`mc:Ignorable`, unmerge fill, row shifting, etc.) |
 | `dist/ExcelFastFix.exe` | Chinese UI build |
 | `dist/ExcelFastFix_EN.exe` | English UI build |
 | `build.ps1`, `build.bat` | Build scripts (.NET Framework 4.x `csc`) |
@@ -97,10 +98,11 @@ if words are counted, the fix worked; if it is still 0, something else is involv
 ## Known limits
 
 - Files over 120 MB are skipped (the whole XML is loaded into memory)
-- Legacy `.xls` (binary format) is not processed
+- Legacy binary `.xls` / `.xlsb` files are rejected with an error message
 - Encrypted / password-protected xlsx files fail
 - Rich-text runs (`<r>`) are flattened to plain text (translation is unaffected)
-- Verified with Feishu/Lark exports only
+- Top-row removal (`--trim-top-empty` / `--skip-top-rows`) shifts by Excel row number and updates row numbers, cell refs, `dimension`, `mergeCells`, and `autoFilter`; formulas, defined names, conditional formatting, data validations, hyperlinks, and Excel Tables are not rewritten, so use it on plain source/translation tables
+- Unmerge-and-fill (`--unmerge`) copies cached `<v>` values rather than `<f>` formulas from merged top-left cells to avoid broken relative references
 
 ## License
 

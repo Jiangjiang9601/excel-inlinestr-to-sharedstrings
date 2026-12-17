@@ -12,12 +12,14 @@ Features (mirrors src/XlsxFixCore.cs):
 
 import argparse
 import copy
+import io
 import os
 import re
 import shutil
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import quoteattr
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
@@ -199,12 +201,56 @@ def is_row_empty(row_el: ET.Element, si_plain_texts: List[str]) -> bool:
     return True
 
 
-def serialize_xml(root: ET.Element, default_ns: Optional[str] = None) -> bytes:
-    if default_ns:
-        ET.register_namespace("", default_ns)
-    ET.register_namespace("r", NS_REL)
-    xml_body = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-    return xml_body
+def parse_xml_with_ns(xml_bytes: bytes) -> Tuple[ET.Element, List[Tuple[str, str]]]:
+    """Parse XML bytes and capture all original (prefix, uri) namespace declarations."""
+    ns_list: List[Tuple[str, str]] = []
+    seen = set()
+    for _event, (prefix, uri) in ET.iterparse(io.BytesIO(xml_bytes), events=("start-ns",)):
+        key = (prefix, uri)
+        if key not in seen:
+            seen.add(key)
+            ns_list.append(key)
+    root = ET.fromstring(xml_bytes)
+    return root, ns_list
+
+
+def serialize_xml(
+    root: ET.Element,
+    orig_ns: Optional[List[Tuple[str, str]]] = None,
+    default_ns: Optional[str] = None,
+) -> bytes:
+    """Serialize XML while preserving original namespace prefixes and unused declarations (e.g. mc:Ignorable)."""
+    ns_pairs: List[Tuple[str, str]] = list(orig_ns) if orig_ns else []
+    has_default = any(prefix == "" for prefix, _ in ns_pairs)
+    if default_ns and not has_default:
+        ns_pairs.insert(0, ("", default_ns))
+
+    for prefix, uri in ns_pairs:
+        ET.register_namespace(prefix, uri)
+    if not any(uri == NS_REL for _, uri in ns_pairs):
+        ET.register_namespace("r", NS_REL)
+
+    xml_text = ET.tostring(root, encoding="utf-8", xml_declaration=True).decode("utf-8")
+
+    # ElementTree omits xmlns:<prefix> declarations that are not directly referenced by an element/attribute,
+    # which breaks Excel sheets whose mc:Ignorable lists prefixes like x14ac/xr/xr2/xr3.
+    # Re-inject any missing original declarations onto the root opening tag.
+    if ns_pairs:
+        m = re.match(r"^(\s*(?:<\?xml[^?]*\?>\s*)?<[^\s/>]+)((?:[^\"'>]|\"[^\"]*\"|'[^']*')*)(\s*/?>)", xml_text, re.DOTALL)
+        if m:
+            head, attrs, close = m.group(1), m.group(2), m.group(3)
+            missing: List[str] = []
+            for prefix, uri in ns_pairs:
+                if prefix == "":
+                    if not re.search(r'\bxmlns\s*=', attrs):
+                        missing.append(f" xmlns={quoteattr(uri)}")
+                else:
+                    if not re.search(rf'\bxmlns:{re.escape(prefix)}\s*=', attrs):
+                        missing.append(f" xmlns:{prefix}={quoteattr(uri)}")
+            if missing:
+                xml_text = head + attrs + "".join(missing) + close + xml_text[m.end() :]
+
+    return xml_text.encode("utf-8")
 
 
 def convert_inline_strings(
@@ -498,7 +544,7 @@ def count_shared_string_refs(root: ET.Element) -> int:
 
 
 def ensure_content_type(entries: Dict[str, bytes], ct_key: str) -> None:
-    root = ET.fromstring(entries[ct_key])
+    root, orig_ns = parse_xml_with_ns(entries[ct_key])
     for el in root:
         if local_name(el.tag) == "Override":
             if el.attrib.get("PartName", "").lower() == "/xl/sharedstrings.xml":
@@ -507,11 +553,11 @@ def ensure_content_type(entries: Dict[str, bytes], ct_key: str) -> None:
     ov = ET.SubElement(root, qname(ns, "Override"))
     ov.set("PartName", "/xl/sharedStrings.xml")
     ov.set("ContentType", CT_SHARED)
-    entries[ct_key] = serialize_xml(root, ns)
+    entries[ct_key] = serialize_xml(root, orig_ns, ns)
 
 
 def ensure_workbook_relationship(entries: Dict[str, bytes], rels_key: str) -> None:
-    root = ET.fromstring(entries[rels_key])
+    root, orig_ns = parse_xml_with_ns(entries[rels_key])
     used_ids = set()
     for el in root:
         if local_name(el.tag) != "Relationship":
@@ -531,7 +577,7 @@ def ensure_workbook_relationship(entries: Dict[str, bytes], rels_key: str) -> No
     rel.set("Id", new_id)
     rel.set("Type", f"{NS_REL}/sharedStrings")
     rel.set("Target", "sharedStrings.xml")
-    entries[rels_key] = serialize_xml(root, ns)
+    entries[rels_key] = serialize_xml(root, orig_ns, ns)
 
 
 def is_supported_openxml(path: str) -> bool:
@@ -570,13 +616,14 @@ def convert_file(in_path: str, out_path: str, options: ConvertOptions) -> Tuple[
 
     ss_key = actual_names.get("xl/sharedstrings.xml", "xl/sharedStrings.xml")
     sst_ns = NS_MAIN
+    sst_orig_ns: List[Tuple[str, str]] = []
     si_list: List[ET.Element] = []
     si_plain_texts: List[str] = []
     plain_index: Dict[str, int] = {}
     shared_strings_modified = False
 
     if "xl/sharedstrings.xml" in actual_names:
-        ss_root = ET.fromstring(entries[ss_key])
+        ss_root, sst_orig_ns = parse_xml_with_ns(entries[ss_key])
         if tag_ns(ss_root.tag):
             sst_ns = tag_ns(ss_root.tag)
         for el in ss_root:
@@ -595,7 +642,7 @@ def convert_file(in_path: str, out_path: str, options: ConvertOptions) -> Tuple[
     for entry_name in order:
         if not SHEET_PATH_RE.match(entry_name):
             continue
-        root = ET.fromstring(entries[entry_name])
+        root, sheet_orig_ns = parse_xml_with_ns(entries[entry_name])
         sheet_ns = tag_ns(root.tag)
         sheet_modified = False
 
@@ -621,7 +668,7 @@ def convert_file(in_path: str, out_path: str, options: ConvertOptions) -> Tuple[
         total_shared_refs += count_shared_string_refs(root)
 
         if sheet_modified:
-            entries[entry_name] = serialize_xml(root, sheet_ns or NS_MAIN)
+            entries[entry_name] = serialize_xml(root, sheet_orig_ns, sheet_ns or NS_MAIN)
 
     if not stats.modified:
         try:
@@ -641,7 +688,7 @@ def convert_file(in_path: str, out_path: str, options: ConvertOptions) -> Tuple[
         )
         for si_el in si_list:
             sst_root.append(si_el)
-        entries[ss_key] = serialize_xml(sst_root, sst_ns)
+        entries[ss_key] = serialize_xml(sst_root, sst_orig_ns, sst_ns)
         if "xl/sharedstrings.xml" not in actual_names:
             order.append(ss_key)
             actual_names["xl/sharedstrings.xml"] = ss_key
