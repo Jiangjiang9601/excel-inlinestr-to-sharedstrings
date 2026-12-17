@@ -38,9 +38,8 @@
 
 XLSX 单元格文本有三种存法：`t="s"`（共享字符串）、`t="str"`（公式结果）、`t="inlineStr"`（内联字符串）。
 memoQ 的「多语言分隔文本」过滤器只支持前两种，**不支持 inlineStr** → 这类单元格导进来是空的（字数 0）；
-部分文件导出时也会失败。飞书 / Lark 导出的 xlsx 用的就是 inlineStr。问题已由 memoQ 开发确认；
-官方给了两个后续方案（过滤器自动转共享字符串 / 原生支持 inlineStr），尚未给排期。本工具是方案落地前在
-memoQ 之外做同样转换的替代方案。详见 [docs/CODE_NOTES.zh-CN.md](docs/CODE_NOTES.zh-CN.md)。
+部分文件导出时也会失败。飞书 / Lark 导出的 xlsx 用的就是 inlineStr。本工具在 memoQ 之外对这些文件做
+inlineStr → 共享字符串 的转换。详见 [docs/CODE_NOTES.zh-CN.md](docs/CODE_NOTES.zh-CN.md)。
 
 ## 仓库结构
 

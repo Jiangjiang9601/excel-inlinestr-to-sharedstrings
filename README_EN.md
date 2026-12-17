@@ -43,9 +43,7 @@ It rewrites the XLSX structure directly — **Microsoft Excel is not required**.
 XLSX cells can store text as shared strings (`t="s"`), formula results (`t="str"`) or inline strings
 (`t="inlineStr"`). memoQ's Multilingual Delimited Text filter handles the first two but not inline
 strings, so those cells come in empty (0 words) and some files also fail on export. Feishu/Lark
-exports use inline strings. The cause was confirmed by the memoQ developers; they described two
-possible future fixes (convert inlineStr to shared strings inside the filter, or support inlineStr
-natively) — no schedule was given. This tool applies the same conversion outside memoQ in the meantime.
+exports use inline strings. This tool performs the inlineStr → shared strings conversion outside memoQ.
 See [docs/CODE_NOTES.zh-CN.md](docs/CODE_NOTES.zh-CN.md) (Chinese).
 
 ## Repository layout
