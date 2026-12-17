@@ -1,7 +1,13 @@
 # ExcelFastFix
 
+## Excel imports into memoQ / Trados show 0 words and empty cells?
+
+Opening and saving the workbook in Excel makes it work? Then the cells use **inline strings** (`inlineStr`),
+which the translation tool's Excel filter cannot read. This tool batch-converts inline strings to shared
+strings (same result as saving in Excel) — double-click to run, no Excel needed, about 4 ms per file.
+
 Convert cells stored as **inline strings** (`t="inlineStr"`) in an XLSX workbook into
-**shared strings** (`t="s"`), so that memoQ's **Multilingual Delimited Text** filter can read them
+**shared strings** (`t="s"`), so that memoQ's **Multilingual Delimited Text** / Trados Excel filter can read them
 (without it, such cells import as empty and the word count is 0).
 
 It rewrites the XLSX structure directly — **Microsoft Excel is not required**.
@@ -35,7 +41,7 @@ It rewrites the XLSX structure directly — **Microsoft Excel is not required**.
 ## Why
 
 XLSX cells can store text as shared strings (`t="s"`), formula results (`t="str"`) or inline strings
-(`t="inlineStr"`). memoQ's Multilingual Delimited Text filter handles the first two but not inline
+(`t="inlineStr"`). memoQ's Multilingual Delimited Text filter (and Trados' Excel filter) handles the first two but not inline
 strings, so those cells come in empty (0 words) and some files also fail on export. Feishu/Lark
 exports use inline strings. The cause was confirmed by the memoQ developers; they described two
 possible future fixes (convert inlineStr to shared strings inside the filter, or support inlineStr
