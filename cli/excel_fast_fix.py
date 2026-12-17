@@ -31,7 +31,7 @@ NS_XML = "http://www.w3.org/XML/1998/namespace"
 CT_SHARED = "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"
 
 MAX_FILE_BYTES = 120 * 1024 * 1024
-CELL_REF_RE = re.compile(r"^([A-Za-z]+)(\d+)$")
+CELL_REF_RE = re.compile(r"^\$?([A-Za-z]+)\$?(\d+)$")
 SHEET_PATH_RE = re.compile(r"^xl/worksheets/[^/]+\.xml$", re.IGNORECASE)
 
 
